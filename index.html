@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Simulasi Gelas Ukur</title>
+<style>
+*{box-sizing:border-box;user-select:none;margin:0;padding:0;}
+:root{
+  --ungu:#9966cc; --ungu-terang:#cc99ff; --biru:#44aaff;
+  --hijau-terang:#66ffcc; --kuning:#ffdd33; --putih:#f8f9fa;
+  --benar:#66ff99; --kurang:#ffdd66; --salah:#ff8888;
+}
+body{
+  margin:0;min-height:100vh;
+  background:radial-gradient(circle at 50% 30%,#1a2540 0%,#0b1020 100%);
+  color:var(--putih);font-family:Arial,sans-serif;overflow:hidden;
+}
+
+.instruksi{
+  position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:100;
+  background:rgba(10,10,30,.85);border:2px solid var(--ungu-terang);border-radius:14px;
+  padding:12px 24px;font-size:15px;text-align:center;max-width:620px;line-height:1.7;
+}
+.instruksi b{color:var(--kuning);}
+
+.area-simulasi{position:relative;width:100%;height:100vh;padding:20px;}
+
+/* === GELAS UKUR === */
+.gelas-ukur{
+  position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);
+  width:90px;height:260px;
+  background:linear-gradient(90deg, rgba(220,240,255,.28), rgba(220,240,255,.08), rgba(220,240,255,.28));
+  border:4px solid rgba(200,220,255,.5);border-radius:6px 6px 10px 10px;overflow:hidden;
+}
+.batas-ukur{
+  position:absolute;right:6px;top:10px;bottom:10px;width:28px;
+  display:flex;flex-direction:column;justify-content:space-between;padding:2px 0;
+}
+.tanda-ukur{
+  height:2px;background:rgba(200,220,255,.5);position:relative;
+}
+.tanda-ukur::after{
+  content:attr(data-vol);font-size:9px;color:rgba(200,220,255,.7);position:absolute;right:32px;top:-6px;
+}
+.isi-gelas{
+  position:absolute;bottom:0;width:100%;height:0;
+  background:linear-gradient(180deg,#77bbff,#3377dd);
+  transition:height 1s ease;
+}
+.cembung{
+  position:absolute;top:0;left:0;right:0;height:8px;
+  background:radial-gradient(ellipse at bottom, #99ccff 0%, #77bbff 60%, #3377dd 100%);
+  border-radius:50% 50% 0 0;opacity:0;transition:opacity .5s ease;
+}
+
+/* === MATA PENGAMAT === */
+.mata{
+  position:absolute;left:calc(50% + 70px);top:45%;transform:translateY(-50%);
+  width:50px;height:30px;transition:all .8s ease;opacity:.9;
+}
+.mata.bawah{transform:translateY(30px);opacity:.6;}
+.mata.atas{transform:translateY(-30px);opacity:.6;}
+.mata.sejajar{transform:translateY(-50%);}
+
+/* === PIPET PENGISIAN === */
+.pipet-isi{
+  position:absolute;top:140px;left:60px;
+  width:28px;height:130px;cursor:pointer;transition:all .3s ease;z-index:10;
+}
+.pipet-badan{
+  width:28px;height:100px;
+  background:linear-gradient(90deg, rgba(220,240,255,.35), rgba(220,240,255,.1));
+  border:3px solid rgba(200,220,255,.5);border-radius:6px 6px 0 0;position:relative;overflow:hidden;
+}
+.pipet-cairan{
+  position:absolute;bottom:0;width:100%;height:50%;
+  background:linear-gradient(180deg,#77bbff,#3377dd);border-radius:4px 4px 0 0;
+}
+.pipet-ujung{
+  width:14px;height:22px;margin:-4px auto 0;
+  background:linear-gradient(180deg, rgba(220,240,255,.35), rgba(220,240,255,.1));
+  border:2px solid rgba(200,220,255,.5);border-top:0;border-radius:0 0 8px 8px;
+}
+.pipet-karet{
+  width:26px;height:20px;margin:-2px auto 0;
+  background:radial-gradient(circle, #ff8866, #dd5533);border-radius:50%;
+}
+
+/* === TOMBOL === */
+.tombol-langkah{
+  position:fixed;bottom:30px;right:30px;
+  padding:12px 20px;border-radius:10px;border:none;
+  background:linear-gradient(180deg,#66ffcc,#44ddaa);color:#000;
+  font-size:15px;font-weight:bold;cursor:pointer;transition:all .2s;z-index:80;
+}
+.tombol-langkah:hover{transform:scale(1.05);}
+.tombol-langkah:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+
+/* === PILIH POSISI MATA === */
+.pilihan-mata{
+  position:fixed;bottom:30px;left:30px;display:flex;gap:8px;z-index:80;
+}
+.pilihan-mata button{
+  padding:8px 12px;border-radius:8px;border:none;
+  background:rgba(100,150,255,.25);color:#fff;cursor:pointer;transition:all .2s;
+}
+.pilihan-mata button.aktif{background:linear-gradient(180deg,#66ffcc,#44ddaa);color:#000;font-weight:bold;}
+
+/* === POPUP === */
+.popup{
+  position:fixed;inset:0;background:rgba(5,5,25,.85);display:flex;align-items:center;justify-content:center;
+  z-index:200;opacity:0;pointer-events:none;transition:.4s;
+}
+.popup.tampil{opacity:1;pointer-events:auto;}
+.popup-ukuran{max-width:560px;width:92%;}
+.popup-penuh{max-width:620px;width:92%;max-height:88vh;overflow-y:auto;}
+.popup-inner{
+  background:linear-gradient(145deg,#1a1f35,#151a2c);border:3px solid var(--ungu-terang);border-radius:16px;
+  padding:24px;box-shadow:0 0 30px rgba(153,102,204,.3);
+}
+.popup h2{text-align:center;color:var(--ungu-terang);margin:0 0 16px;font-size:20px;}
+.popup h3{color:var(--biru);margin:16px 0 10px;font-size:15px;}
+.popup p,.popup li{font-size:14px;line-height:1.7;margin:6px 0;}
+.popup ol{padding-left:20px;margin:10px 0;}
+.tombol{
+  padding:10px 20px;border-radius:8px;border:none;cursor:pointer;font-size:15px;font-weight:bold;
+  margin:6px;transition:transform .1s;
+}
+.tombol:active{transform:scale(.96);}
+.tombol-hijau{background:linear-gradient(180deg,#66ffcc,#44ddaa);color:#000;}
+.tombol-ungu{background:linear-gradient(180deg,#9966cc,#7744aa);color:#fff;}
+.baris-tombol{display:flex;justify-content:center;flex-wrap:wrap;margin-top:12px;}
+
+/* === PERTANYAAN === */
+.soal{margin:12px 0;padding:14px;background:rgba(100,80,150,.12);border-radius:10px;}
+.soal label{font-size:14px;line-height:1.6;display:block;margin-bottom:10px;font-weight:500;}
+.alasan-input{
+  width:100%;min-height:70px;padding:10px 12px;border-radius:8px;
+  border:2px solid rgba(150,180,255,.3);background:rgba(40,60,100,.25);
+  color:#fff;font-size:14px;line-height:1.5;resize:none;margin-top:6px;
+}
+.alasan-input:focus{outline:none;border-color:var(--ungu-terang);}
+.umpan-balik{
+  margin-top:14px;padding:12px;border-radius:8px;display:none;
+  font-size:14px;line-height:1.7;
+}
+.umpan-balik.tampil{display:block;}
+.umpan-balik.benar{background:rgba(80,200,120,.18);border-left:4px solid var(--benar);color:#ddffdd;}
+.umpan-balik.cukup{background:rgba(220,180,60,.15);border-left:4px solid var(--kurang);color:#fff6cc;}
+.umpan-balik.perlu-perbaikan{background:rgba(220,100,100,.12);border-left:4px solid var(--salah);color:#ffdddd;}
+
+/* === NOTIFIKASI === */
+.notif{
+  position:fixed;bottom:30px;left:50%;transform:translateX(-50%);
+  background:rgba(10,10,40,.9);border:2px solid var(--hijau-terang);border-radius:10px;
+  padding:10px 20px;font-size:14px;z-index:90;opacity:0;transition:.3s;
+}
+.notif.tampil{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="instruksi" id="instruksi">
+  🧪 <b>Simulasi Penggunaan Gelas Ukur:</b> Isi larutan → Atur posisi mata sejajar permukaan → Jawab pertanyaan!
+</div>
+
+<div class="area-simulasi">
+  <div class="pipet-isi" id="pipetIsi">
+    <div class="pipet-karet"></div>
+    <div class="pipet-badan">
+      <div class="pipet-cairan"></div>
+    </div>
+    <div class="pipet-ujung"></div>
+  </div>
+
+  <div class="gelas-ukur" id="gelasUkur">
+    <div class="batas-ukur">
+      <div class="tanda-ukur" data-vol="500"></div>
+      <div class="tanda-ukur" data-vol="400"></div>
+      <div class="tanda-ukur" data-vol="300"></div>
+      <div class="tanda-ukur" data-vol="200"></div>
+      <div class="tanda-ukur" data-vol="100"></div>
+    </div>
+    <div class="isi-gelas" id="isiGelas">
+      <div class="cembung" id="cembung"></div>
+    </div>
+  </div>
+
+  <div class="mata sejajar" id="mata">👁️</div>
+</div>
+
+<div class="pilihan-mata" id="pilihanMata" style="display:none;">
+  <button onclick="posisiMata('bawah')">Mata di Bawah</button>
+  <button class="aktif" onclick="posisiMata('sejajar')">Sejajar Permukaan</button>
+  <button onclick="posisiMata('atas')">Mata di Atas</button>
+</div>
+
+<button class="tombol-langkah" id="btnLangkah" onclick="langkahBerikutnya()" disabled>Langkah Berikutnya ➡️</button>
+
+<!-- POPUP PENJELASAN AWAL -->
+<div class="popup tampil" id="popupInfo">
+  <div class="popup-inner popup-penuh">
+    <h2>🧪 Gelas Ukur</h2>
+    <p><b>Gelas ukur</b> adalah alat laboratorium yang berbentuk silinder tegak dengan garis-garis ukur yang teliti pada dinding luarnya. Berfungsi untuk mengukur volume larutan dengan lebih teliti dibandingkan gelas beker.</p>
+    
+    <h3>📌 Cara Penggunaan</h3>
+    <ol>
+      <li><b>Pemeriksaan awal:</b> Pastikan gelas ukur bersih, kering, dan tidak ada retakan.</li>
+      <li><b>Pengisian larutan:</b> Masukkan larutan perlahan hingga mendekati volume yang diinginkan.</li>
+      <li><b>Pengukuran:</b> Letakkan gelas ukur di tempat datar. Posisi MATA HARUS SEJAJAR dengan permukaan atas larutan (batas bawah cembungan larutan).</li>
+      <li><b>Pemanasan:</b> Gelas ukur TIDAK BOLEH digunakan untuk memanaskan larutan.</li>
+      <li><b>Pembersihan:</b> Segera bersihkan setelah digunakan.</li>
+    </ol>
+
+    <p style="color:#ffdd66; font-weight:bold;">💡 Info Penting: Saat membaca skala gelas ukur, posisi mata HARUS SEJAJAR dengan permukaan larutan. Jika dilihat dari atas atau bawah, hasil bacaan akan SALAH!</p>
+
+    <div class="baris-tombol">
+      <button class="tombol tombol-hijau" onclick="mulaiSimulasi()">Mulai Simulasi 🧪</button>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP PERTANYAAN -->
+<div class="popup" id="popupSoal">
+  <div class="popup-inner popup-ukuran">
+    <h2>🎉 Selesai!</h2>
+    <p style="text-align:center;color:#66ffcc;margin-bottom:16px;">Sekarang jawab pertanyaan berikut dengan bahasamu sendiri ya! 😊</p>
+    
+    <div class="soal">
+      <label><b>Mengapa saat membaca skala pada Gelas Ukur posisi mata HARUS SEJAJAR dengan permukaan larutan? Apa yang terjadi jika dilihat dari atas atau bawah?</b></label>
+      <textarea class="alasan-input" id="jawabanSoal" placeholder="Tuliskan jawabanmu dengan bahasamu sendiri..."></textarea>
+      <div class="umpan-balik" id="umpanSoal"></div>
+    </div>
+
+    <div class="baris-tombol">
+      <button class="tombol tombol-ungu" onclick="cekJawaban()">Periksa Jawaban ✅</button>
+      <button class="tombol tombol-hijau" onclick="ulangiSimulasi()">Ulangi Simulasi 🔄</button>
+    </div>
+  </div>
+</div>
+
+<div class="notif" id="notif"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const el={
+  instruksi:$('instruksi'),
+  pipetIsi:$('pipetIsi'),
+  gelasUkur:$('gelasUkur'),
+  isiGelas:$('isiGelas'),
+  cembung:$('cembung'),
+  mata:$('mata'),
+  pilihanMata:$('pilihanMata'),
+  btnLangkah:$('btnLangkah'),
+  popupInfo:$('popupInfo'),
+  popupSoal:$('popupSoal'),
+  notif:$('notif')
+};
+
+let langkah=0;
+let posisiBenar=false;
+
+function tampilNotif(teks){
+  el.notif.textContent=teks;
+  el.notif.classList.add('tampil');
+  clearTimeout(window._t); window._t=setTimeout(()=>el.notif.classList.remove('tampil'),3500);
+}
+
+function gantiInstruksi(teks){el.instruksi.innerHTML=teks;}
+
+function mulaiSimulasi(){
+  el.popupInfo.classList.remove('tampil');
+  el.pipetIsi.style.pointerEvents='auto';
+  tampilNotif('Langkah 1: Klik pipet untuk mengisi larutan ke Gelas Ukur!');
+  gantiInstruksi('🧪 <b>Langkah 1:</b> Klik pipet untuk mengisi larutan hingga mendekati garis ukur yang diinginkan!');
+}
+
+// Klik pipet untuk mengisi
+el.pipetIsi.addEventListener('click',()=>{
+  if(langkah!==0) return;
+  el.isiGelas.style.height='50%';
+  el.cembung.style.opacity='1';
+  el.pipetIsi.style.opacity='0.3';
+  el.pipetIsi.style.pointerEvents='none';
+  el.pilihanMata.style.display='flex';
+  tampilNotif('✅ Larutan terisi! Atur posisi matanya ya!');
+  gantiInstruksi('👁️ <b>Langkah 2:</b> Pilih posisi mata yang BENAR! Sejajar, di atas, atau di bawah?');
+  langkah=1;
+});
+
+// Ubah posisi mata
+function posisiMata(posisi){
+  el.mata.classList.remove('bawah','sejajar','atas');
+  el.mata.classList.add(posisi);
+  document.querySelectorAll('#pilihanMata button').forEach(b=>b.classList.remove('aktif'));
+  event.target.classList.add('aktif');
+
+  if(posisi==='sejajar'){
+    posisiBenar=true;
+    el.btnLangkah.disabled=false;
+    tampilNotif('✅ BENAR! Posisi mata harus SEJAJAR dengan permukaan larutan!');
+    gantiInstruksi('✅ <b>Sempurna!</b> Mata sejajar dengan permukaan larutan! Klik berikutnya!');
+  } else {
+    posisiBenar=false;
+    el.btnLangkah.disabled=true;
+    tampilNotif('⚠️ Posisi ini salah! Coba pilih posisi yang lain...');
+    gantiInstruksi('⚠️ Posisi mata SALAH! Bacaan akan menjadi tidak akurat. Pilih yang sejajar ya!');
+  }
+}
+
+function langkahBerikutnya(){
+  if(langkah===1 && posisiBenar){
+    tampilNotif('🎉 Simulasi selesai! Sekarang jawab pertanyaannya!');
+    gantiInstruksi('✅ <b>Selesai!</b> Silakan jawab pertanyaan di bawah!');
+    el.btnLangkah.style.display='none';
+    el.pilihanMata.style.display='none';
+    setTimeout(()=>el.popupSoal.classList.add('tampil'),1200);
+    langkah=2;
+  }
+}
+
+// === PENILAIAN JAWABAN ===
+function cekJawaban(){
+  const teks=$('jawabanSoal').value.trim().toLowerCase();
+  const elUmpan=$('umpanSoal');
+
+  if(teks.length<20){
+    alert('😊 Silakan tuliskan jawabanmu lebih lengkap dulu ya — ceritakan apa yang kamu pahami!');
+    return;
+  }
+
+  const adaSejajar=teks.includes('sejajar')||teks.includes('sama tinggi');
+  const adaAtas=teks.includes('dari atas')||teks.includes('mata di atas');
+  const adaBawah=teks.includes('dari bawah')||teks.includes('mata di bawah');
+  const adaSalah=teks.includes('salah')||teks.includes('tidak akurat')||teks.includes('keliru');
+  const adaHasil=teks.includes('hasil')||teks.includes('pengukuran')||teks.includes('bacaan');
+
+  elUmpan.classList.add('tampil');
+
+  if(adaSejajar && adaSalah && adaHasil){
+    elUmpan.className='umpan-balik tampil benar';
+    elUmpan.textContent='🌟 Sempurna! Jawabanmu sangat tepat! Jika posisi mata sejajar dengan permukaan larutan, kita membaca skala dengan benar. Jika dilihat DARI ATAS, hasil bacaan akan terlihat lebih kecil dari yang sebenarnya. Jika dilihat DARI BAWAH, hasil bacaan akan terlihat lebih besar dari yang sebenarnya. Keduanya membuat hasil pengukuran menjadi SALAH dan tidak akurat. Luar biasa pemahamanmu! 💪';
+  } else if((adaAtas||adaBawah) && adaSalah){
+    elUmpan.className='umpan-balik tampil cukup';
+    elUmpan.textContent='👍 Bagus sekali! Kamu sudah memahami alasannya. Lengkapi lagi: Dilihat dari atas → bacaan terlihat lebih kecil. Dilihat dari bawah → bacaan terlihat lebih besar. Jadi harus SEJAJAR agar hasilnya BENAR dan akurat ya! 😊';
+  } else {
+    elUmpan.className='umpan-balik tampil perlu-perbaikan';
+    elUmpan.textContent='💡 Jawabanmu sudah ditulis dengan baik! Coba pikirkan: Kalau dilihat dari atas atau bawah, pandangan kita miring. Akibatnya garis ukur terlihat bergeser — hasilnya jadi salah! Jadi mata HARUS sejajar agar bacaan tepat dan benar. Semangat belajarnya! 😄';
+  }
+}
+
+function ulangiSimulasi(){location.reload();}
+</script>
+</body>
+</html>
